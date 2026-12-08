@@ -502,6 +502,9 @@ if (!gotSingleInstanceLock) {
     loadSettingsFromDisk();
     createPillWindow();
     createTray();
+    if (process.argv.includes('--open-dashboard')) {
+      openDashboard();
+    }
   });
 
   app.on('before-quit', () => {
