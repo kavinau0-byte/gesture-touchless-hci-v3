@@ -97,3 +97,17 @@ def test_start_armed_true():
     g = ArmGate(start_armed=True)
     assert g.armed is True
     assert g.latched is False
+
+def test_latch_clears_when_hand_absent():
+    g = ArmGate()
+    t = 0.0
+    for _ in range(60):
+        g.update(t, "OPEN_PALM", True)
+        t += 1 / 30
+    assert g.armed is True and g.latched is True
+    g.update(t, None, False)
+    assert g.latched is False
+    t += 1 / 30
+    g.update(t, "OPEN_PALM", True)
+    assert g.armed is True
+    assert g.latched is False

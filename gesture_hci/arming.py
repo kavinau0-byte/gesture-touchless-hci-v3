@@ -23,6 +23,7 @@ class ArmGate:
             self.progress = 0.0
             self._arm_since = None
             if not hand_seen:
+                self.latched = False
                 if self._no_hand_since is None:
                     self._no_hand_since = now
                 elif now - self._no_hand_since >= self.idle_timeout:
