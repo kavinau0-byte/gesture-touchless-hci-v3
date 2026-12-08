@@ -1,22 +1,35 @@
 # Gesture-Based Interface for Touchless Human-Computer Interaction
 
-Control a computer with hand gestures and no physical contact, using only a standard webcam.
-The camera feed goes to [MediaPipe Hands](https://developers.google.com/mediapipe), which predicts 21 hand landmarks per frame.
-Our code turns those landmarks into gestures and sends the matching mouse or keyboard action with PyAutoGUI.
+Control a computer with hand gestures and no physical contact, using only a standard webcam. The camera feed goes to [MediaPipe Hands](https://developers.google.com/mediapipe), which predicts 21 hand landmarks per frame. The code turns those landmarks into gestures and sends the matching mouse or keyboard action with PyAutoGUI. The repo also includes a floating Electron pill/dashboard UI that shows live engine state over WebSocket.
 
-The system is general purpose. The demo use case is a **touchless self-order kiosk**: shared touchscreens are a hygiene
-concern, so you point to move the cursor and pinch to click instead of touching the screen. Media-player and
-slideshow control are also built in.
+## Quick start (Windows)
 
-## Features
+Requirements:
+- Windows 10/11
+- Python 3.11 exactly (not 3.12/3.13/3.14; pinned `mediapipe==0.10.14` has no wheels for them)
+- Node.js 18+ LTS
+- A webcam
+- Install Python 3.11 from python.org and tick "py launcher"
 
-- Real-time single-hand tracking, with an on-screen overlay (gesture, action, FPS, per-frame processing time)
-- Rule-based gesture recognition on landmark geometry (finger extension, pinch distance, palm motion)
-- Three modes: **media**, **slides**, **kiosk**
-- Touchless kiosk: index-finger cursor, pinch to click, adaptive smoothing, aim assist on the demo page
-- Dry-run mode that shows the overlay without sending any input
+```powershell
+git clone https://github.com/kavinau0-byte/gesture-touchless-hci-v3
+cd gesture-touchless-hci-v3
+.\setup.ps1
+.\start.ps1
+```
 
-## Gestures
+- `.\setup.ps1` is one-time (idempotent; safe to run again).
+- `.\start.ps1` is for daily use. Add `-Dry` to test without controlling the computer.
+- If PowerShell blocks scripts, run this in the same PowerShell window (applies only to that window): `Set-ExecutionPolicy -Scope Process Bypass`
+
+## How to use
+
+- With `--arm`, the engine starts **DISARMED**. Hold an open palm for 1.5 s to arm.
+- After 8 s with no hand, the engine auto-disarms (when `--arm` is enabled).
+- The pill power icon or tray "Armed" checkbox toggles arm/disarm (sends a WebSocket command).
+- `--auto-mode` switches `media`/`slides` from the foreground app: PowerPoint/LibreOffice Impress/Google Slides title -> slides; Spotify/VLC/Windows Media Player/YouTube/Netflix/Prime Video title -> media. Unknown foreground keeps the current mode.
+
+Gestures (from the current rule-based controller):
 
 | Gesture | Media mode | Slides mode | Kiosk mode |
 |---|---|---|---|
@@ -31,50 +44,49 @@ slideshow control are also built in.
 
 One-shot gestures fire once per hold. Lower your hand or change gesture to re-arm.
 
-## Setup
+## The pill and the dashboard
 
-Python 3.10 or 3.11 is required (the pinned MediaPipe version does not install on 3.13).
+The Electron UI (`ui/`) is a floating, always-on-top pill that shows live engine state over WebSocket:
+- status dot (connection/hand state), mode badge, gesture name, hold ring, and power button (arm/disarm)
+- action feedback when the engine fires an action
 
-```bash
-python -m venv venv
-venv\Scripts\activate          # Windows
-pip install -r requirements.txt
-```
-
-## Run
+Open the dashboard from the tray menu (**Open dashboard**), or run from `ui/`:
 
 ```bash
-python gesture_control.py --dry                # overlay only, sends nothing (use this to test)
-python gesture_control.py                      # media mode, real keystrokes
-python gesture_control.py --mode slides        # PowerPoint slideshow control
-python gesture_control.py --mode kiosk         # touchless mouse for the kiosk page
-python -m gesture_hci --dry                    # same thing; gesture_control.py is a thin wrapper
+npm start -- --open-dashboard
 ```
 
-Press `q` in the camera window to quit. Keystrokes go to whichever window has focus, so click your
-slideshow or video player first (media keys work regardless of focus).
+The dashboard provides mode selection, engine start/stop controls, sliders/settings, a gesture map, and a calibration wizard. See [`ui/README.md`](ui/README.md) for UI details and settings mapping.
 
-### Kiosk demo
+Screenshots:
 
-1. Open `kiosk.html` in a browser (F11 for fullscreen).
-2. Run `python gesture_control.py --mode kiosk`.
-3. Point to move the cursor, pinch to click, open palm to rest. In kiosk mode the screen-corner failsafe is off,
-   so take your hand out of the camera view (or press `Ctrl+C`) to stop.
+![Pill disarmed](ui/docs/screenshots/pill-disarmed.png)
+![Pill armed](ui/docs/screenshots/pill-armed.png)
+![Pill offline](ui/docs/screenshots/pill-offline.png)
+![Dashboard](ui/docs/screenshots/dashboard.png)
 
-### Tuning (kiosk mode)
+## Advanced / CLI flags
 
-| Option | Effect |
-|---|---|
-| `--cutoff` (default 3.0) | Lower = steadier cursor but more lag |
-| `--beta` (default 15) | Higher = less lag on fast movements |
-| `--click` (default 0.25) | Lower = pinch must be tighter to click |
-| `--fast-cursor` | Experimental. Moves the cursor from a 120 Hz thread with smoothing (no more stair-stepping) |
-| `--record traj.csv` | Saves raw fingertip positions so `tools/cursor_bench.py replay` can measure jitter on real data |
-| `--fps` (default 30) | Requested camera frame rate; the kiosk HUD shows the measured frame rate |
-| `--width` (default 640) | Requested capture width |
-| `--height` (default 480) | Requested capture height |
+Run with `python gesture_control.py ...` or `python -m gesture_hci ...` (`gesture_control.py` is a wrapper).
 
-Good lighting on your hand, a charger plugged in, and a steady forearm help more than any setting.
+- `--mode {media,slides,kiosk}`: starting mode (default: `media`).
+- `--dry`: show overlay/camera but do not send keystrokes or mouse input.
+- `--cam N`: camera index (default: `0`).
+- `--click R`: kiosk pinch ratio that clicks; lower = tighter pinch (default: `0.25`).
+- `--cutoff F`: kiosk One-Euro min cutoff; lower = steadier but laggier (default: `3.0`).
+- `--beta F`: kiosk One-Euro speed coefficient; higher = less lag on fast moves (default: `15.0`).
+- `--fast-cursor`: kiosk experimental 120 Hz cursor output thread with smoothing.
+- `--record CSV`: kiosk: save raw fingertip positions (for `tools/cursor_bench.py replay`).
+- `--fps N`: requested camera FPS (default: `30`).
+- `--width N`: requested capture width (default: `640`).
+- `--height N`: requested capture height (default: `480`).
+- `--ws PORT`: publish gesture events over WebSocket on `127.0.0.1:PORT` (default: off).
+- `--ws-landmarks`: include 21 hand landmarks in WebSocket snapshots.
+- `--arm`: require open-palm hold to arm; auto-disarm on idle (opt-in).
+- `--auto-mode`: auto-switch media/slides from foreground app/window (opt-in).
+- `--profiles PATH`: JSON profile rules for `--auto-mode`.
+
+WebSocket protocol: see [`docs/events.md`](docs/events.md).
 
 ## Project layout
 
@@ -85,22 +97,39 @@ Good lighting on your hand, a charger plugged in, and a steady forearm help more
 | `gesture_hci/kiosk.py` | Kiosk cursor: One-Euro smoothing, pinch-to-click, aim freeze |
 | `gesture_hci/cursor.py` | Cursor output smoother: turns 30 Hz targets into a continuous high-rate path |
 | `gesture_hci/output.py` | 120 Hz cursor output thread (hardware injected, so testable) |
+| `gesture_hci/arming.py` | Arm/disarm gate (opt-in `--arm`) |
+| `gesture_hci/events.py` | Pure WebSocket snapshot builder |
+| `gesture_hci/server.py` | WebSocket server for event snapshots/commands |
+| `gesture_hci/profiles.py` | Auto-mode profile rules and mode switcher |
+| `gesture_hci/foreground.py` | Foreground window lookup (Windows) |
 | `gesture_hci/app.py` | Webcam loop, MediaPipe tracking, overlay, CLI |
 | `gesture_control.py` | Backwards-compatible entry point (`python gesture_control.py ...`) |
 | `kiosk.html` | Touchless ordering kiosk demo page |
+| `ui/` | Electron pill/dashboard UI |
+| `docs/events.md` | WebSocket event/command protocol |
+| `setup.ps1` | Windows one-time setup script |
+| `start.ps1` | Windows launcher (engine + UI) |
 | `tests/` | Unit tests on synthetic hand landmarks (no camera needed) |
 | `tools/cursor_bench.py` | Cursor smoothness numbers: jitter, lag, overshoot, stair-stepping (`sim` needs no camera) |
 | `tools/evaluate_accuracy.py` | Record labelled gestures from your webcam and report accuracy |
+| `tools/ws_mock.py` | Mock WebSocket event publisher (no camera needed) |
 | `.github/workflows/tests.yml` | Runs the tests on every push |
 
 ## Testing
 
+Python tests (no camera/OpenCV/MediaPipe/PyAutoGUI required):
+
 ```bash
-pip install pytest
+pip install pytest websockets==15.0.1
 python -m pytest -q
 ```
 
-The core logic never imports OpenCV or MediaPipe, so the tests run anywhere.
+UI tests:
+
+```bash
+cd ui
+npm test
+```
 
 ## Measuring accuracy
 
@@ -111,13 +140,23 @@ python tools/evaluate_accuracy.py report --csv data.csv                # confusi
 
 Collect data from several people and lighting conditions before quoting a number.
 
+## Troubleshooting
+
+- Camera does not open: try `--cam 1` (or another index).
+- Dim room / low FPS: improve lighting; the HUD shows FPS/latency.
+- Python version error installing deps: use Python 3.11 exactly.
+- `ELECTRON_RUN_AS_NODE` set: remove it in PowerShell before starting UI: `Remove-Item Env:ELECTRON_RUN_AS_NODE`
+- Pill does not turn green: engine is not running or port `8765` is busy (check `--ws` port / dashboard port).
+- PowerShell script blocked: run `Set-ExecutionPolicy -Scope Process Bypass` in the current window.
+
 ## Limitations
 
-- One hand at a time
-- Tracking gets worse in poor light, with cluttered backgrounds, or when a finger points straight at the camera
-- Gesture recognition is rule-based; a trained classifier (e.g. SVM) is a possible extension
-- Accuracy has not been formally measured yet; `tools/evaluate_accuracy.py` is provided to do it
+- Windows-only for the pill/auto-mode/launchers (core engine modules are Python; foreground detection is Windows-specific).
+- One hand at a time.
+- Tracking gets worse in poor light, with cluttered backgrounds, or when a finger points straight at the camera.
+- Gesture recognition is rule-based; a trained classifier is a possible extension.
+- Accuracy has not been formally measured yet; `tools/evaluate_accuracy.py` is provided to do it.
 
 ## Tech
 
-Python, OpenCV, MediaPipe Hands, PyAutoGUI, HTML/JavaScript (demo page)
+Python, OpenCV, MediaPipe Hands, PyAutoGUI, Electron/Node.js, HTML/JavaScript
