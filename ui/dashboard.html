@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src ws: wss:;"
+    />
+    <title>Gesture Touchless HCI — Dashboard</title>
+    <link rel="stylesheet" href="glass.css" />
+    <link rel="stylesheet" href="dashboard.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="glass glass-card topbar">
+        <div class="glass-rim" aria-hidden="true"></div>
+        <div class="topbar-title">
+          <div class="title-row">
+            <h1>Gesture Touchless HCI</h1>
+            <span id="engine-badge" class="status-badge is-stopped">Stopped</span>
+            <span id="restart-badge" class="restart-badge is-hidden">Restart engine to apply</span>
+          </div>
+          <p id="path-warning" class="path-warning is-hidden">Set Python path and engine folder</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-start" class="btn btn-primary" type="button">Start</button>
+          <button id="btn-stop" class="btn btn-danger" type="button" disabled>Stop</button>
+        </div>
+      </header>
+
+      <div id="error-banner" class="error-banner is-hidden" role="alert"></div>
+
+      <main class="grid-layout">
+        <section class="col-left">
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
+            <h2>Engine Paths</h2>
+            <label class="field">
+              <span class="field-label">Python path</span>
+              <input
+                id="input-python-path"
+                class="text-input"
+                type="text"
+                placeholder="C:\Users\kavin\ghci-engine\venv\Scripts\python.exe"
+                spellcheck="false"
+              />
+              <span class="field-hint">Full path to Python executable inside the engine venv.</span>
+            </label>
+            <label class="field">
+              <span class="field-label">Engine folder</span>
+              <input
+                id="input-engine-dir"
+                class="text-input"
+                type="text"
+                placeholder="C:\Users\kavin\ghci-engine"
+                spellcheck="false"
+              />
+              <span class="field-hint">Working directory containing the gesture_hci Python package.</span>
+            </label>
+          </div>
+
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
+            <h2>Mode &amp; Flags</h2>
+            <div class="field">
+              <span class="field-label">Mode</span>
+              <div id="mode-picker" class="segmented" role="group" aria-label="Operating mode">
+                <button class="seg-btn" type="button" data-mode="media">Media</button>
+                <button class="seg-btn" type="button" data-mode="slides">Slides</button>
+                <button class="seg-btn" type="button" data-mode="kiosk">Kiosk</button>
+              </div>
+              <span class="field-hint">Selects which gesture-to-action mapping the engine starts in.</span>
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle-row">
+                <span class="toggle-text">
+                  <span class="field-label">Dry run</span>
+                  <span class="field-hint">Log actions without pressing OS keys or clicking (--dry).</span>
+                </span>
+                <input id="chk-dry" type="checkbox" />
+              </label>
+
+              <label class="toggle-row">
+                <span class="toggle-text">
+                  <span class="field-label">Arm required</span>
+                  <span class="field-hint">Require open-palm hold to arm before firing gestures (--arm).</span>
+                </span>
+                <input id="chk-arm" type="checkbox" />
+              </label>
+
+              <label class="toggle-row">
+                <span class="toggle-text">
+                  <span class="field-label">Auto mode</span>
+                  <span class="field-hint">Automatically switch profiles based on active app (--auto-mode).</span>
+                </span>
+                <input id="chk-auto-mode" type="checkbox" />
+              </label>
+
+              <label class="toggle-row">
+                <span class="toggle-text">
+                  <span class="field-label">Fast cursor</span>
+                  <span class="field-hint">Enable high-rate 120 Hz cursor smoothing in kiosk mode (--fast-cursor).</span>
+                </span>
+                <input id="chk-fast-cursor" type="checkbox" />
+              </label>
+            </div>
+          </div>
+
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
+            <h2>Tracking &amp; Connection</h2>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label class="field-label" for="rng-click">Click threshold</label>
+                <span id="val-click" class="num-readout">0.25</span>
+              </div>
+              <input id="rng-click" class="range-input" type="range" min="0.10" max="0.60" step="0.01" />
+              <span class="field-hint">Pinch ratio below which a click fires (0.10–0.60).</span>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label class="field-label" for="rng-cutoff">Cutoff (Hz)</label>
+                <span id="val-cutoff" class="num-readout">3.0</span>
+              </div>
+              <input id="rng-cutoff" class="range-input" type="range" min="0.5" max="10.0" step="0.1" />
+              <span class="field-hint">One-Euro min cutoff frequency; lower smooths jitter more (0.5–10).</span>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label class="field-label" for="rng-beta">Beta</label>
+                <span id="val-beta" class="num-readout">15.0</span>
+              </div>
+              <input id="rng-beta" class="range-input" type="range" min="0" max="60" step="0.5" />
+              <span class="field-hint">Speed coefficient; higher reduces lag during fast cursor moves (0–60).</span>
+            </div>
+
+            <div class="two-num-grid">
+              <label class="field">
+                <span class="field-label">Camera index</span>
+                <input id="num-cam" class="text-input" type="number" min="0" max="9" step="1" />
+                <span class="field-hint">Webcam device index (0–9).</span>
+              </label>
+              <label class="field">
+                <span class="field-label">WebSocket port</span>
+                <input id="num-port" class="text-input" type="number" min="1024" max="65535" step="1" />
+                <span class="field-hint">Snapshot port (--ws, 1024–65535).</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="col-right">
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
+            <div class="panel-head">
+              <h2>Gesture Map</h2>
+              <span id="map-mode-label" class="mode-tag">MEDIA</span>
+            </div>
+            <table class="gesture-table">
+              <thead>
+                <tr>
+                  <th>Gesture</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="gesture-table-body"></tbody>
+            </table>
+            <p id="gesture-switch-note" class="switch-note"></p>
+          </div>
+
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
+            <div class="panel-head">
+              <h2>Calibrate Pinch</h2>
+              <button id="btn-calibrate" class="btn btn-accent btn-sm" type="button">Calibrate pinch</button>
+            </div>
+            <p id="calib-status" class="field-hint">
+              Requires the engine running in Kiosk mode with WebSocket snapshots enabled.
+            </p>
+            <div id="calib-kiosk-helper" class="calib-helper is-hidden">
+              <button id="btn-start-kiosk-dry" class="btn btn-secondary btn-sm" type="button">
+                Start engine in kiosk mode (dry)
+              </button>
+            </div>
+            <div id="calib-progress" class="calib-box is-hidden">
+              <div id="calib-prompt" class="calib-prompt"></div>
+              <div class="calib-meta">
+                <span id="calib-timer">3.0 s</span>
+                <span id="calib-samples">0 samples</span>
+              </div>
+              <div class="progress-track">
+                <div id="calib-bar" class="progress-fill"></div>
+              </div>
+            </div>
+            <div id="calib-result" class="calib-result is-hidden">
+              <div class="calib-metrics">
+                <div><span class="metric-k">Open</span><strong id="res-open">-</strong></div>
+                <div><span class="metric-k">Pinch</span><strong id="res-pinch">-</strong></div>
+                <div><span class="metric-k">Suggested</span><strong id="res-suggested" class="accent-green">-</strong></div>
+              </div>
+              <div class="calib-result-actions">
+                <button id="btn-apply-calib" class="btn btn-primary btn-sm" type="button">Apply</button>
+              </div>
+            </div>
+            <p id="calib-error" class="calib-error is-hidden"></p>
+          </div>
+
+          <div class="glass glass-card panel log-panel">
+            <div class="glass-rim" aria-hidden="true"></div>
+            <div class="panel-head">
+              <h2>Engine Log</h2>
+              <span class="field-hint">Last 100 lines</span>
+            </div>
+            <pre id="engine-log" class="log-box">No engine output yet.</pre>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="lib/gestures.js"></script>
+    <script src="lib/calibration.js"></script>
+    <script src="dashboard.js"></script>
+  </body>
+</html>
