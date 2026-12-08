@@ -6,7 +6,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "mock": "node mock/server.js"
+    "mock": "node mock/server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "electron": "^45.6.1",
