@@ -7,10 +7,16 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src ws: wss:;"
     />
     <title>GHCI Pill</title>
+    <link rel="stylesheet" href="glass.css" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div id="pill" class="pill state-offline status-red" role="status" aria-live="polite">
+    <div id="pill" class="pill glass state-offline status-red" role="status" aria-live="polite">
+      <div class="glass-rim pill-rim" aria-hidden="true"></div>
+      <div class="pill-top-arc" aria-hidden="true"></div>
+      <div class="pill-light-cone" aria-hidden="true"></div>
+      <div class="pill-specular" aria-hidden="true"></div>
+
       <div class="status-cluster" aria-hidden="true">
         <svg id="hold-ring" class="hold-ring" viewBox="0 0 28 28">
           <circle class="hold-track" cx="14" cy="14" r="11" />
@@ -26,20 +32,23 @@
 
       <div class="pill-controls">
         <div id="mode-badge" class="mode-badge is-hidden"></div>
-        <button
-          id="arm-toggle"
-          class="arm-btn"
-          type="button"
-          title="Engine offline"
-          aria-label="Toggle armed state"
-          aria-pressed="false"
-          disabled
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 2v8" />
-            <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-          </svg>
-        </button>
+        <div class="arm-wrap">
+          <span id="arm-bubble" class="arm-bubble" aria-hidden="true">Arm</span>
+          <button
+            id="arm-toggle"
+            class="arm-btn"
+            type="button"
+            title="Engine offline"
+            aria-label="Toggle armed state"
+            aria-pressed="false"
+            disabled
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2v8" />
+              <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div id="action-flash" class="action-flash" aria-hidden="true">

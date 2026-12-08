@@ -10,6 +10,7 @@ const gestureEl = document.getElementById('gesture-label');
 const hintEl = document.getElementById('hint-label');
 const modeEl = document.getElementById('mode-badge');
 const armToggleBtn = document.getElementById('arm-toggle');
+const armBubbleEl = document.getElementById('arm-bubble');
 const holdRingEl = document.getElementById('hold-ring');
 const holdProgressEl = document.getElementById('hold-progress');
 const actionFlashEl = document.getElementById('action-flash');
@@ -108,6 +109,10 @@ function syncMainState(connected, armed) {
     : armed
       ? 'Disarm (click to pause)'
       : 'Arm (click to enable)';
+  if (armBubbleEl) {
+    armBubbleEl.classList.toggle('is-hidden', !connected);
+    armBubbleEl.textContent = armed ? 'Disarm' : 'Arm';
+  }
 
   if (
     ghciBridge &&
