@@ -74,6 +74,12 @@ The **Calibrate pinch** wizard connects to `ws://127.0.0.1:<port>` while the eng
 2. **Step 2 (3 s):** collects closed-pinch samples and computes the 90th percentile (`pinchHigh`).
 3. Computes `clamp(min(pinchHigh * 1.25, open * 0.5), 0.15, 0.45)` rounded to 2 decimals (requiring at least 20 valid samples per step and `open > pinchHigh`). Click **Apply** to update the **Click threshold** setting.
 
+## Look and feel
+
+Both the pill and the dashboard share liquid-glass design tokens in `ui/glass.css` (frosted translucent blur, 1 px gradient rim `.glass-rim`, inset top/bottom highlights, mint/teal glow, and spring transitions respecting `prefers-reduced-motion`).
+
+To tweak the active accent colour across both windows, edit `--accent`, `--accent-rgb`, `--accent-glow`, and `--accent-border` in `:root` inside `ui/glass.css`.
+
 ## Tests
 
 Run unit tests for calibration and settings validation:
