@@ -12,8 +12,11 @@ const TOP_MARGIN = 12;
 
 let pillWindow = null;
 let tray = null;
+let trayMenu = null;
 let isQuitting = false;
 let saveTimer = null;
+let lastConnected = false;
+let lastArmed = false;
 
 function parseWsUrl(argv) {
   for (let i = 0; i < argv.length; i += 1) {
@@ -102,13 +105,25 @@ function togglePill() {
   }
 }
 
-function createTray() {
-  const iconPath = path.join(__dirname, 'assets', 'tray.png');
-  const icon = nativeImage.createFromPath(iconPath);
-  tray = new Tray(icon);
-  tray.setToolTip('Gesture Touchless HCI');
-
-  const menu = Menu.buildFromTemplate([
+function buildTrayMenu() {
+  return Menu.buildFromTemplate([
+    {
+      id: 'armed',
+      label: 'Armed',
+      type: 'checkbox',
+      checked: lastConnected ? lastArmed : false,
+      enabled: lastConnected,
+      click: (menuItem) => {
+        const requested = menuItem.checked;
+        // Revert until the engine confirms the new state over WebSocket.
+        menuItem.checked = lastConnected ? lastArmed : false;
+        tray.setContextMenu(trayMenu);
+        if (lastConnected && pillWindow && !pillWindow.isDestroyed()) {
+          pillWindow.webContents.send('ghci:set-armed', requested);
+        }
+      },
+    },
+    { type: 'separator' },
     { label: 'Show/Hide pill', click: togglePill },
     { type: 'separator' },
     {
@@ -119,8 +134,27 @@ function createTray() {
       },
     },
   ]);
+}
 
-  tray.setContextMenu(menu);
+function updateTrayArmedState(connected, armed) {
+  const nextConnected = Boolean(connected);
+  const nextArmed = nextConnected && Boolean(armed);
+  if (nextConnected === lastConnected && nextArmed === lastArmed) return;
+  lastConnected = nextConnected;
+  lastArmed = nextArmed;
+  if (!tray) return;
+  trayMenu = buildTrayMenu();
+  tray.setContextMenu(trayMenu);
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, 'assets', 'tray.png');
+  const icon = nativeImage.createFromPath(iconPath);
+  tray = new Tray(icon);
+  tray.setToolTip('Gesture Touchless HCI');
+
+  trayMenu = buildTrayMenu();
+  tray.setContextMenu(trayMenu);
   tray.on('click', togglePill);
 }
 
@@ -181,6 +215,11 @@ if (!gotSingleInstanceLock) {
 
   ipcMain.on('ghci:get-config', (event) => {
     event.returnValue = { wsUrl };
+  });
+
+  ipcMain.on('ghci:state', (_event, payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    updateTrayArmedState(payload.connected, payload.armed);
   });
 
   app.on('second-instance', () => {
