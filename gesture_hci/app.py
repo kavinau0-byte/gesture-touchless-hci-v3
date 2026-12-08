@@ -28,6 +28,8 @@ def parse_args(argv=None):
     ap.add_argument("--ws", type=int, default=None, help="publish gesture events over WebSocket on 127.0.0.1:PORT")
     ap.add_argument("--ws-landmarks", action="store_true", help="include 21 hand landmarks in WebSocket snapshots")
     ap.add_argument("--arm", action="store_true", help="require open-palm hold to arm; auto-disarm on idle (opt-in)")
+    ap.add_argument("--auto-mode", action="store_true", help="auto-switch media/slides from foreground app/window (opt-in)")
+    ap.add_argument("--profiles", metavar="PATH", help="JSON profile rules for --auto-mode")
     return ap.parse_args(argv)
 
 
@@ -59,9 +61,21 @@ def main(argv=None):
     kiosk = args.mode == "kiosk"
     ws = None
     gate = None
+    switcher = None
+    rules = None
+    fg_app = None
+    fg_title = None
+    next_fg_poll = 0.0
     if args.arm:
         from .arming import ArmGate
         gate = ArmGate(start_armed=False)
+    if args.auto_mode:
+        if kiosk:
+            print("Auto-mode ignored in kiosk mode")
+        else:
+            from .profiles import ModeSwitcher, load_rules
+            rules = load_rules(args.profiles) if args.profiles else None
+            switcher = ModeSwitcher()
     if args.ws is not None:
         from .events import build_snapshot
         from .server import EventServer
@@ -114,6 +128,17 @@ def main(argv=None):
         if not ok:
             break
         frame_t = time.perf_counter()
+        if switcher and frame_t >= next_fg_poll:
+            from .foreground import get_foreground
+            from .profiles import resolve_mode
+            fg_app, fg_title = get_foreground()
+            resolved = resolve_mode(fg_app, fg_title, rules)
+            new_mode = switcher.feed(frame_t, ctl.mode, resolved)
+            if new_mode:
+                ctl.mode = new_mode
+                ctl.lost()
+                print(f"[{time.strftime('%H:%M:%S')}] auto-mode -> {new_mode} ({(fg_app or '?').upper()})")
+            next_fg_poll = frame_t + 0.5
         frame_times.append(frame_t)
         while frame_times and frame_t - frame_times[0] > 1.0:
             frame_times.popleft()
@@ -187,6 +212,8 @@ def main(argv=None):
                     name, label, key = event
                     if key and press:
                         press(key)
+                    if name == "MODE" and switcher:
+                        switcher.note_manual(now)
                     last_action, last_action_t = label, now
                     print(f"[{time.strftime('%H:%M:%S')}] {name} -> {label}")
         else:
@@ -223,6 +250,8 @@ def main(argv=None):
                 include_landmarks=args.ws_landmarks,
                 armed=armed_state,
                 hold=hold_progress,
+                app=fg_app,
+                app_provided=bool(args.auto_mode),
             ))
 
         # ---- overlay

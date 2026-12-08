@@ -9,6 +9,8 @@ def test_parse_args_camera_defaults():
     assert args.ws is None
     assert args.ws_landmarks is False
     assert args.arm is False
+    assert args.auto_mode is False
+    assert args.profiles is None
 
 
 def test_parse_args_camera_overrides():

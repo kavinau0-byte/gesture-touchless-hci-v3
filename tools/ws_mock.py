@@ -63,6 +63,8 @@ def main(argv=None):
                 action_t=action_time,
                 armed=armed,
                 hold=(arm_progress if not armed else None),
+                app="mock.exe",
+                app_provided=True,
             ))
             if i % 30 == 0:
                 print(f"gesture={gesture} armed={armed} hold={arm_progress:.2f}")

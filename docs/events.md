@@ -20,6 +20,8 @@ Flags:
 - `--ws PORT` (app): bind WebSocket server on `127.0.0.1:PORT` (default: off)
 - `--ws-landmarks` (app): include 21 hand landmarks in each snapshot
 - `--arm` (app): require open-palm hold to arm; auto-disarm after idle no-hand timeout (default: off)
+- `--auto-mode` (app): auto-switch `media`/`slides` from foreground app/window (opt-in; ignored in kiosk)
+- `--profiles PATH` (app): JSON rules for `--auto-mode` (falls back to defaults on bad/missing file)
 - `--mode` (mock): `media`, `slides`, or `kiosk`
 
 ## Message format
@@ -58,6 +60,7 @@ Fields:
 - `action`: last fired action display label (e.g. `"Click"`, `"Play / Pause"`) or `null` (not snake_case)
 - `action_t`: `time.perf_counter()` timestamp of last action or `null`
 - `landmarks`: 21 `[x, y, z]` points; omitted unless `--ws-landmarks`
+- `app`: foreground process name (lowercase) or `null` when `--auto-mode` is enabled; omitted otherwise
 
 ## Gesture labels (real)
 
@@ -81,3 +84,11 @@ Malformed JSON and unknown commands are ignored.
 - After arming, the palm is latched until the hand is lowered or gesture changes away from `OPEN_PALM` (prevents immediate play/pause).
 - While armed, no hand for the idle timeout disarms.
 - The mock simulates a disarmed->arming (`hold` 0..1)->armed cycle and accepts `set_armed` commands.
+
+## Auto mode (`--auto-mode`, media/slides only)
+
+- Polls foreground window ~2 times/second (not every frame).
+- Resolves mode by process name first, then window title keywords (case-insensitive).
+- Switch applies only after the same resolved mode is seen continuously for the stability window.
+- Unknown foreground keeps current mode. Manual point-hold mode toggle suppresses auto switching for 30s.
+

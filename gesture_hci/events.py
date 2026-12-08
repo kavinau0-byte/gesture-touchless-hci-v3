@@ -31,6 +31,8 @@ def build_snapshot(
     include_landmarks=False,
     armed=True,
     hold=None,
+    app=None,
+    app_provided=False,
 ):
     snap = {
         "v": 1,
@@ -48,4 +50,6 @@ def build_snapshot(
     }
     if include_landmarks:
         snap["landmarks"] = [] if landmarks is None else [[float(p[0]), float(p[1]), float(p[2])] for p in landmarks]
+    if app_provided or app is not None:
+        snap["app"] = None if app is None else str(app)
     return snap

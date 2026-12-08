@@ -53,3 +53,11 @@ def test_build_snapshot_landmarks_optional():
 def test_gesture_labels_cover_real_labels():
     for label in ["OPEN_PALM", "FIST", "THUMB_UP", "THUMB_DOWN", "PEACE", "POINT", "NONE", "SWIPE_RIGHT", "SWIPE_LEFT", "REST", "MOVE", "PINCH"]:
         assert label in GESTURE_LABELS
+
+def test_build_snapshot_app_key_optional():
+    snap = build_snapshot(t=0.0, mode="media", hand=False, gesture=None, fps=0.0)
+    assert "app" not in snap
+    snap2 = build_snapshot(t=0.0, mode="media", hand=False, gesture=None, fps=0.0, app="powerpnt.exe", app_provided=True)
+    assert snap2["app"] == "powerpnt.exe"
+    snap3 = build_snapshot(t=0.0, mode="media", hand=False, gesture=None, fps=0.0, app=None, app_provided=True)
+    assert snap3["app"] is None
