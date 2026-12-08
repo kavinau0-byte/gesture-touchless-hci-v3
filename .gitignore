@@ -5,3 +5,9 @@ __pycache__/
 .pytest_cache/
 *.csv
 .DS_Store
+
+node_modules/
+AGENTS.md
+ui/node_modules/
+*.log
+.vscode/
