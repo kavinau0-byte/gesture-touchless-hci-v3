@@ -26,6 +26,12 @@ def test_build_snapshot_keys_types_json_round_trip():
     assert round_trip == snap
 
 
+def test_build_snapshot_armed_and_hold_args():
+    snap = build_snapshot(t=0.0, mode="media", hand=True, gesture="OPEN_PALM", fps=30.0, armed=False, hold=0.5)
+    assert snap["armed"] is False
+    assert snap["hold"] == 0.5
+
+
 def test_build_snapshot_landmarks_optional():
     snap = build_snapshot(
         t=0.0,

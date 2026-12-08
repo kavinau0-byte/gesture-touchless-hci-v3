@@ -19,6 +19,7 @@ python tools/ws_mock.py --port 8765 --mode kiosk
 Flags:
 - `--ws PORT` (app): bind WebSocket server on `127.0.0.1:PORT` (default: off)
 - `--ws-landmarks` (app): include 21 hand landmarks in each snapshot
+- `--arm` (app): require open-palm hold to arm; auto-disarm after idle no-hand timeout (default: off)
 - `--mode` (mock): `media`, `slides`, or `kiosk`
 
 ## Message format
@@ -47,10 +48,10 @@ Fields:
 - `v`: schema version (`1`)
 - `t`: `time.perf_counter()` seconds (monotonic, not wall-clock)
 - `mode`: `"media" | "slides" | "kiosk"`
-- `armed`: always `true` for now
+- `armed`: real arm state (`true` unless `--arm` is enabled)
 - `hand`: whether a hand is detected
 - `gesture`: gesture label or `null` when no hand
-- `hold`: hold progress `0..1` or `null` (always `null` for now)
+- `hold`: hold progress `0..1` or `null` (arming progress while disarmed; controller hold progress when armed, when available)
 - `pinch`: pinch ratio (kiosk) or `null`
 - `cursor`: normalised fingertip `[x, y]` in `0..1`, or `null`
 - `fps`: smoothed processing FPS
@@ -63,3 +64,20 @@ Fields:
 Static/controller labels: `OPEN_PALM`, `FIST`, `THUMB_UP`, `THUMB_DOWN`, `PEACE`, `POINT`, `NONE`, `SWIPE_RIGHT`, `SWIPE_LEFT`.
 
 Kiosk runtime states: `REST`, `MOVE`, `PINCH`.
+
+## Commands (client -> server)
+
+Clients may send JSON text commands:
+
+```json
+{"cmd":"set_armed","value":true}
+```
+
+Malformed JSON and unknown commands are ignored.
+
+## Arming behavior (`--arm`)
+
+- Starts disarmed. Hold `OPEN_PALM` continuously for the arm hold duration to arm.
+- After arming, the palm is latched until the hand is lowered or gesture changes away from `OPEN_PALM` (prevents immediate play/pause).
+- While armed, no hand for the idle timeout disarms.
+- The mock simulates a disarmed->arming (`hold` 0..1)->armed cycle and accepts `set_armed` commands.

@@ -27,6 +27,7 @@ def parse_args(argv=None):
     ap.add_argument("--height", type=int, default=480, help="requested capture height")
     ap.add_argument("--ws", type=int, default=None, help="publish gesture events over WebSocket on 127.0.0.1:PORT")
     ap.add_argument("--ws-landmarks", action="store_true", help="include 21 hand landmarks in WebSocket snapshots")
+    ap.add_argument("--arm", action="store_true", help="require open-palm hold to arm; auto-disarm on idle (opt-in)")
     return ap.parse_args(argv)
 
 
@@ -57,6 +58,10 @@ def main(argv=None):
 
     kiosk = args.mode == "kiosk"
     ws = None
+    gate = None
+    if args.arm:
+        from .arming import ArmGate
+        gate = ArmGate(start_armed=False)
     if args.ws is not None:
         from .events import build_snapshot
         from .server import EventServer
@@ -123,6 +128,8 @@ def main(argv=None):
         pinch_val = None
         cursor_norm = None
         landmarks = None
+        armed_state = True
+        hold_progress = None
 
         if res.multi_hand_landmarks:
             lms = res.multi_hand_landmarks[0]
@@ -130,7 +137,24 @@ def main(argv=None):
             pts = [(l.x, l.y) for l in lms.landmark]
             hand_seen = True
             landmarks = [(l.x, l.y, l.z) for l in lms.landmark]
-            if kiosk:
+            gate_gesture = gesture
+            if gate:
+                from .geometry import classify_static
+                gate_gesture = classify_static(pts)
+                if ws:
+                    for cmd in ws.poll_commands():
+                        if cmd.get("cmd") == "set_armed":
+                            gate.set_armed(cmd.get("value"))
+                armed_state = gate.update(now, gate_gesture, True)
+            if gate and (not armed_state or gate.latched):
+                gesture = "NONE"
+                if kiosk:
+                    pinch_val = None
+                    cursor_norm = (pts[8][0], pts[8][1])
+                    if out:
+                        out.rest()
+                hold_progress = gate.progress
+            elif kiosk:
                 wl = res.multi_hand_world_landmarks
                 wpts = [(l.x, l.y, l.z) for l in wl[0].landmark] if wl else None
                 if rec:
@@ -158,18 +182,26 @@ def main(argv=None):
                 event = None
             else:
                 gesture, progress, event = ctl.update(now, pts)
-            if event:
-                name, label, key = event
-                if key and press:
-                    press(key)
-                last_action, last_action_t = label, now
-                print(f"[{time.strftime('%H:%M:%S')}] {name} -> {label}")
+                hold_progress = progress if progress and gesture in ("OPEN_PALM", "FIST", "PEACE", "POINT") else None
+                if event:
+                    name, label, key = event
+                    if key and press:
+                        press(key)
+                    last_action, last_action_t = label, now
+                    print(f"[{time.strftime('%H:%M:%S')}] {name} -> {label}")
         else:
             ctl.lost()
             if kiosk:
                 kc.lost()
                 if out:
                     out.rest()
+            if gate:
+                if ws:
+                    for cmd in ws.poll_commands():
+                        if cmd.get("cmd") == "set_armed":
+                            gate.set_armed(cmd.get("value"))
+                armed_state = gate.update(now, None, False)
+                hold_progress = gate.progress
 
         latency_ms = (time.perf_counter() - t_start) * 1000
         fps = 0.9 * fps + 0.1 / max(now - prev_t, 1e-6)
@@ -189,13 +221,17 @@ def main(argv=None):
                 action_t=action_time,
                 landmarks=landmarks,
                 include_landmarks=args.ws_landmarks,
+                armed=armed_state,
+                hold=hold_progress,
             ))
 
         # ---- overlay
         w = frame.shape[1]
         cv2.rectangle(frame, (0, 0), (w, 120 if kiosk else 92), (30, 30, 30), -1)
         cv2.putText(frame, f"Gesture: {gesture}", (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-        if now - last_action_t < 1.5:
+        if gate and (not armed_state or gate.latched):
+            cv2.putText(frame, "DISARMED - hold open palm", (10, 56), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+        elif now - last_action_t < 1.5:
             cv2.putText(frame, f"Action: {last_action}", (10, 56), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
         cv2.putText(frame, f"MODE: {'KIOSK' if kiosk else ctl.mode.upper()} | {fps:3.0f} FPS | {latency_ms:4.1f} ms"
                     + (" | DRY RUN" if args.dry else ""),
@@ -205,8 +241,9 @@ def main(argv=None):
             cv2.putText(frame, f"FAST-CURSOR {'ON' if out else 'OFF'} | pinch {ratio_text} "
                         f"(click<{kc.CLICK:.2f}) | cam {cam_fps:4.1f} fps",
                         (10, 108), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (200, 200, 200), 1)
+        bar_progress = gate.progress if (gate and not armed_state) else progress
         cv2.rectangle(frame, (w - 130, 12), (w - 10, 30), (90, 90, 90), 1)
-        cv2.rectangle(frame, (w - 130, 12), (w - 130 + int(120 * progress), 30), (0, 200, 255), -1)
+        cv2.rectangle(frame, (w - 130, 12), (w - 130 + int(120 * bar_progress), 30), (0, 200, 255), -1)
 
         cv2.imshow(WINDOW_NAME, frame)
         if cv2.waitKey(1) & 0xFF == ord("q"):

@@ -8,6 +8,7 @@ def test_parse_args_camera_defaults():
     assert args.height == 480
     assert args.ws is None
     assert args.ws_landmarks is False
+    assert args.arm is False
 
 
 def test_parse_args_camera_overrides():

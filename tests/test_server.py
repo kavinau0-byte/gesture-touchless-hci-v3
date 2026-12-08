@@ -72,3 +72,25 @@ def test_disconnect_does_not_break_publish_and_stop_ends_thread():
             server.stop()
         assert server._thread is None
     asyncio.run(run())
+
+
+def test_server_poll_commands_receives_client_command_and_ignores_bad_json():
+    async def run():
+        from websockets.asyncio.client import connect
+
+        port = free_port()
+        server = EventServer(host="127.0.0.1", port=port)
+        server.start()
+        try:
+            async with connect(f"ws://127.0.0.1:{port}") as ws:
+                await ws.send("not json")
+                await ws.send(json.dumps({"cmd": "nope", "value": True}))
+                await ws.send(json.dumps({"cmd": "set_armed", "value": True}))
+                await asyncio.sleep(0.1)
+            cmds = server.poll_commands()
+            assert {"cmd": "set_armed", "value": True} in cmds
+            assert all(c.get("cmd") == "set_armed" for c in cmds)
+            assert server.poll_commands() == []
+        finally:
+            server.stop()
+    asyncio.run(run())

@@ -2,6 +2,7 @@
 import asyncio
 import json
 import threading
+from collections import deque
 
 try:
     from websockets.asyncio.server import serve as _serve
@@ -20,10 +21,18 @@ class EventServer:
         self._stop = None
         self._ready = threading.Event()
         self._error = None
+        self._cmd_lock = threading.Lock()
+        self._commands = deque(maxlen=64)
 
     def publish(self, snapshot):
         with self._lock:
             self._latest = snapshot
+
+    def poll_commands(self):
+        with self._cmd_lock:
+            items = list(self._commands)
+            self._commands.clear()
+        return items
 
     def start(self):
         if self._thread and self._thread.is_alive():
@@ -75,7 +84,18 @@ class EventServer:
             async with clients_lock:
                 clients.add(ws)
             try:
-                await ws.wait_closed()
+                async for msg in ws:
+                    if not isinstance(msg, (str, bytes, bytearray)):
+                        continue
+                    try:
+                        data = json.loads(msg)
+                    except Exception:
+                        continue
+                    if isinstance(data, dict) and data.get("cmd") == "set_armed" and "value" in data:
+                        with self._cmd_lock:
+                            self._commands.append({"cmd": "set_armed", "value": bool(data["value"])})
+            except Exception:
+                pass
             finally:
                 async with clients_lock:
                     clients.discard(ws)
