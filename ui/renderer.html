@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src ws: wss:;"
+    />
+    <title>GHCI Pill</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="pill" class="pill status-red" role="status" aria-live="polite">
+      <div class="status-dot" aria-hidden="true"></div>
+      <div class="pill-main">
+        <div id="gesture-label" class="gesture-label">Engine offline</div>
+      </div>
+      <div id="mode-badge" class="mode-badge is-hidden"></div>
+      <div id="action-flash" class="action-flash" aria-hidden="true">
+        <span class="action-tag">Action</span>
+        <span id="action-label" class="action-label"></span>
+      </div>
+    </div>
+    <script src="renderer.js"></script>
+  </body>
+</html>
