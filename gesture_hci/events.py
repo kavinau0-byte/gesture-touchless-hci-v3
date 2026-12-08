@@ -1,0 +1,49 @@
+"""Pure event snapshot builder (no cv2/mediapipe/pyautogui/websockets/asyncio)."""
+
+GESTURE_LABELS = (
+    "OPEN_PALM",
+    "FIST",
+    "THUMB_UP",
+    "THUMB_DOWN",
+    "PEACE",
+    "POINT",
+    "NONE",
+    "SWIPE_RIGHT",
+    "SWIPE_LEFT",
+    "REST",
+    "MOVE",
+    "PINCH",
+)
+
+
+def build_snapshot(
+    *,
+    t,
+    mode,
+    hand,
+    gesture,
+    pinch=None,
+    cursor=None,
+    fps,
+    action=None,
+    action_t=None,
+    landmarks=None,
+    include_landmarks=False,
+):
+    snap = {
+        "v": 1,
+        "t": float(t),
+        "mode": mode,
+        "armed": True,
+        "hand": bool(hand),
+        "gesture": None if gesture is None else str(gesture),
+        "hold": None,
+        "pinch": None if pinch is None else float(pinch),
+        "cursor": None if cursor is None else [float(cursor[0]), float(cursor[1])],
+        "fps": float(fps),
+        "action": None if action is None else str(action),
+        "action_t": None if action_t is None else float(action_t),
+    }
+    if include_landmarks:
+        snap["landmarks"] = [] if landmarks is None else [[float(p[0]), float(p[1]), float(p[2])] for p in landmarks]
+    return snap
