@@ -28,7 +28,7 @@ One JSON object per snapshot (latest-state broadcast, at most ~30/s).
 ```json
 {
   "v": 1,
-  "t": 1733270400.123,
+  "t": 8123.456,
   "mode": "kiosk",
   "armed": true,
   "hand": true,
@@ -38,14 +38,14 @@ One JSON object per snapshot (latest-state broadcast, at most ~30/s).
   "cursor": [0.51, 0.38],
   "fps": 29.8,
   "action": "Click",
-  "action_t": 1733270399.900,
+  "action_t": 8122.900,
   "landmarks": [[0.50, 0.90, 0.00]]
 }
 ```
 
 Fields:
 - `v`: schema version (`1`)
-- `t`: monotonic-ish timestamp (seconds, float)
+- `t`: `time.perf_counter()` seconds (monotonic, not wall-clock)
 - `mode`: `"media" | "slides" | "kiosk"`
 - `armed`: always `true` for now
 - `hand`: whether a hand is detected
@@ -54,8 +54,8 @@ Fields:
 - `pinch`: pinch ratio (kiosk) or `null`
 - `cursor`: normalised fingertip `[x, y]` in `0..1`, or `null`
 - `fps`: smoothed processing FPS
-- `action`: last fired action label or `null`
-- `action_t`: timestamp of last action or `null`
+- `action`: last fired action display label (e.g. `"Click"`, `"Play / Pause"`) or `null` (not snake_case)
+- `action_t`: `time.perf_counter()` timestamp of last action or `null`
 - `landmarks`: 21 `[x, y, z]` points; omitted unless `--ws-landmarks`
 
 ## Gesture labels (real)

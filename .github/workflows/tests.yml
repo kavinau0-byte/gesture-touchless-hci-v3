@@ -9,5 +9,5 @@ jobs:
         with:
           python-version: "3.11"
       # core logic is pure Python, so tests need only pytest (no camera / MediaPipe)
-      - run: pip install pytest
+      - run: pip install pytest websockets==15.0.1
       - run: python -m pytest -q
