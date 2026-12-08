@@ -25,6 +25,8 @@ def parse_args(argv=None):
     ap.add_argument("--fps", type=int, default=30, help="requested camera fps")
     ap.add_argument("--width", type=int, default=640, help="requested capture width")
     ap.add_argument("--height", type=int, default=480, help="requested capture height")
+    ap.add_argument("--ws", type=int, default=None, help="publish gesture events over WebSocket on 127.0.0.1:PORT")
+    ap.add_argument("--ws-landmarks", action="store_true", help="include 21 hand landmarks in WebSocket snapshots")
     return ap.parse_args(argv)
 
 
@@ -54,6 +56,14 @@ def main(argv=None):
     import mediapipe as mp
 
     kiosk = args.mode == "kiosk"
+    ws = None
+    if args.ws is not None:
+        from .events import build_snapshot
+        from .server import EventServer
+
+        ws = EventServer(host="127.0.0.1", port=args.ws)
+        ws.start()
+        print(f"WebSocket events: ws://127.0.0.1:{args.ws}")
     press, pg = None, None
     if not args.dry:
         import pyautogui as pg
@@ -109,17 +119,25 @@ def main(argv=None):
         res = hands.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
         now = time.perf_counter()
         gesture, progress = "NONE", 0.0
+        hand_seen = False
+        pinch_val = None
+        cursor_norm = None
+        landmarks = None
 
         if res.multi_hand_landmarks:
             lms = res.multi_hand_landmarks[0]
             draw.draw_landmarks(frame, lms, mp.solutions.hands.HAND_CONNECTIONS)
             pts = [(l.x, l.y) for l in lms.landmark]
+            hand_seen = True
+            landmarks = [(l.x, l.y, l.z) for l in lms.landmark]
             if kiosk:
                 wl = res.multi_hand_world_landmarks
                 wpts = [(l.x, l.y, l.z) for l in wl[0].landmark] if wl else None
                 if rec:
                     rec.write(f"{now:.4f},{pts[8][0]:.5f},{pts[8][1]:.5f}\n")
                 pos, click, gesture = kc.update(now, pts, wpts)
+                pinch_val = kc.ratio
+                cursor_norm = (pts[8][0], pts[8][1])
                 if out:
                     if pos:
                         out.feed(now, *pos)
@@ -156,6 +174,22 @@ def main(argv=None):
         latency_ms = (time.perf_counter() - t_start) * 1000
         fps = 0.9 * fps + 0.1 / max(now - prev_t, 1e-6)
         prev_t = now
+        if ws:
+            action_name = last_action if (now - last_action_t < 1.5 and last_action) else None
+            action_time = last_action_t if action_name else None
+            ws.publish(build_snapshot(
+                t=now,
+                mode="kiosk" if kiosk else ctl.mode,
+                hand=hand_seen,
+                gesture=gesture if hand_seen else None,
+                pinch=pinch_val,
+                cursor=cursor_norm,
+                fps=fps,
+                action=action_name,
+                action_t=action_time,
+                landmarks=landmarks,
+                include_landmarks=args.ws_landmarks,
+            ))
 
         # ---- overlay
         w = frame.shape[1]
@@ -185,3 +219,5 @@ def main(argv=None):
             out.stop()
         if rec:
             rec.close()
+    if ws:
+        ws.stop()
