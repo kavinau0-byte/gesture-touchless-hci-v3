@@ -2,24 +2,43 @@
 
 const RECONNECT_DELAY_MS = 2000;
 const ACTION_FLASH_MS = 600;
+const HOLD_PULSE_MS = 300;
+const HOLD_RING_CIRCUMFERENCE = 2 * Math.PI * 11; // ~69.115
 
 const pillEl = document.getElementById('pill');
 const gestureEl = document.getElementById('gesture-label');
+const hintEl = document.getElementById('hint-label');
 const modeEl = document.getElementById('mode-badge');
+const armToggleBtn = document.getElementById('arm-toggle');
+const holdRingEl = document.getElementById('hold-ring');
+const holdProgressEl = document.getElementById('hold-progress');
 const actionFlashEl = document.getElementById('action-flash');
 const actionLabelEl = document.getElementById('action-label');
 
+const ghciBridge = window.ghci || null;
 const wsUrl =
-  window.ghci && typeof window.ghci.wsUrl === 'string' && window.ghci.wsUrl
-    ? window.ghci.wsUrl
+  ghciBridge && typeof ghciBridge.wsUrl === 'string' && ghciBridge.wsUrl
+    ? ghciBridge.wsUrl
     : 'ws://127.0.0.1:8765';
 
 let socket = null;
 let reconnectTimer = null;
 let flashTimer = null;
+let holdPulseTimer = null;
+
+let lastPillStateClass = 'state-offline';
 let lastStatusClass = 'status-red';
 let lastGestureText = 'Engine offline';
+let lastHintVisible = false;
 let lastModeText = '';
+let lastHoldNorm = null;
+let lastRingVisible = false;
+let holdCompletedForCurrentHold = false;
+
+let currentConnected = false;
+let currentArmed = false;
+let lastReportedConnected = null;
+let lastReportedArmed = null;
 let lastActionT; // undefined until first valid message
 
 function prettifyLabel(raw) {
@@ -29,6 +48,22 @@ function prettifyLabel(raw) {
     .trim()
     .replace(/\s+/g, ' ')
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function formatGestureText(rawGesture) {
+  if (typeof rawGesture !== 'string') return 'Hand ready';
+  const trimmed = rawGesture.trim();
+  if (!trimmed) return 'Hand ready';
+  const upper = trimmed.toUpperCase();
+  if (upper === 'NONE' || upper === 'REST') return 'Hand ready';
+  return prettifyLabel(trimmed);
+}
+
+function setPillStateClass(nextClass) {
+  if (nextClass === lastPillStateClass) return;
+  pillEl.classList.remove(lastPillStateClass);
+  pillEl.classList.add(nextClass);
+  lastPillStateClass = nextClass;
 }
 
 function setStatusClass(nextClass) {
@@ -44,6 +79,12 @@ function setGestureText(text) {
   lastGestureText = text;
 }
 
+function setHintVisible(visible) {
+  if (visible === lastHintVisible) return;
+  lastHintVisible = visible;
+  hintEl.classList.toggle('is-hidden', !visible);
+}
+
 function setModeText(text) {
   if (text === lastModeText) return;
   lastModeText = text;
@@ -56,10 +97,85 @@ function setModeText(text) {
   }
 }
 
+function syncMainState(connected, armed) {
+  currentConnected = connected;
+  currentArmed = armed;
+
+  armToggleBtn.disabled = !connected;
+  armToggleBtn.setAttribute('aria-pressed', connected && armed ? 'true' : 'false');
+  armToggleBtn.title = !connected
+    ? 'Engine offline'
+    : armed
+      ? 'Disarm (click to pause)'
+      : 'Arm (click to enable)';
+
+  if (
+    ghciBridge &&
+    typeof ghciBridge.reportState === 'function' &&
+    (connected !== lastReportedConnected || armed !== lastReportedArmed)
+  ) {
+    lastReportedConnected = connected;
+    lastReportedArmed = armed;
+    ghciBridge.reportState({ connected, armed });
+  }
+}
+
+function triggerHoldPulse() {
+  holdRingEl.classList.remove('is-complete');
+  void holdRingEl.offsetWidth;
+  holdRingEl.classList.add('is-complete');
+  if (holdPulseTimer) clearTimeout(holdPulseTimer);
+  holdPulseTimer = setTimeout(() => {
+    holdPulseTimer = null;
+    holdRingEl.classList.remove('is-complete');
+  }, HOLD_PULSE_MS);
+}
+
+function updateHoldRing(rawHold) {
+  const validHold =
+    typeof rawHold === 'number' && Number.isFinite(rawHold)
+      ? Math.max(0, Math.min(1, rawHold))
+      : null;
+
+  const isVisible = validHold !== null && validHold > 0;
+  if (isVisible !== lastRingVisible) {
+    lastRingVisible = isVisible;
+    holdRingEl.classList.toggle('is-visible', isVisible);
+  }
+
+  if (!isVisible) {
+    holdCompletedForCurrentHold = false;
+    if (lastHoldNorm !== 0) {
+      lastHoldNorm = 0;
+      holdProgressEl.style.strokeDashoffset = String(HOLD_RING_CIRCUMFERENCE);
+    }
+    return;
+  }
+
+  if (validHold !== lastHoldNorm) {
+    lastHoldNorm = validHold;
+    const offset = HOLD_RING_CIRCUMFERENCE * (1 - validHold);
+    holdProgressEl.style.strokeDashoffset = offset.toFixed(2);
+  }
+
+  if (validHold >= 1) {
+    if (!holdCompletedForCurrentHold) {
+      holdCompletedForCurrentHold = true;
+      triggerHoldPulse();
+    }
+  } else {
+    holdCompletedForCurrentHold = false;
+  }
+}
+
 function showOffline() {
+  setPillStateClass('state-offline');
   setStatusClass('status-red');
   setGestureText('Engine offline');
+  setHintVisible(false);
   setModeText('');
+  updateHoldRing(null);
+  syncMainState(false, false);
 }
 
 function triggerActionFlash(actionName) {
@@ -68,7 +184,6 @@ function triggerActionFlash(actionName) {
 
   actionLabelEl.textContent = prettyAction;
   actionFlashEl.classList.remove('is-active');
-  // Force reflow so back-to-back actions restart the CSS animation cleanly.
   void actionFlashEl.offsetWidth;
   actionFlashEl.classList.add('is-active');
 
@@ -79,25 +194,37 @@ function triggerActionFlash(actionName) {
   }, ACTION_FLASH_MS);
 }
 
+function sendSetArmed(value) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  socket.send(JSON.stringify({ cmd: 'set_armed', value: Boolean(value) }));
+}
+
 function handleEvent(msg) {
   if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
 
+  // Missing armed (older engine) defaults to armed=true.
+  const isArmed = typeof msg.armed === 'boolean' ? msg.armed : true;
   const handSeen = msg.hand === true;
-  setStatusClass(handSeen ? 'status-green' : 'status-amber');
+
+  syncMainState(true, isArmed);
 
   const modePretty =
     typeof msg.mode === 'string' && msg.mode.trim() ? prettifyLabel(msg.mode) : '';
   setModeText(modePretty);
 
-  if (handSeen) {
-    const gesturePretty =
-      typeof msg.gesture === 'string' && msg.gesture.trim()
-        ? prettifyLabel(msg.gesture)
-        : 'Hand ready';
-    setGestureText(gesturePretty);
+  if (!isArmed) {
+    setPillStateClass('state-disarmed');
+    setStatusClass('status-disarmed');
+    setGestureText('Disarmed');
+    setHintVisible(true);
   } else {
-    setGestureText('No hand');
+    setPillStateClass('state-armed');
+    setStatusClass(handSeen ? 'status-green' : 'status-amber');
+    setHintVisible(false);
+    setGestureText(handSeen ? formatGestureText(msg.gesture) : 'No hand');
   }
+
+  updateHoldRing(msg.hold);
 
   const incomingActionT =
     typeof msg.action_t === 'number' && Number.isFinite(msg.action_t)
@@ -105,7 +232,6 @@ function handleEvent(msg) {
       : null;
 
   if (lastActionT === undefined) {
-    // Baseline on first message so connecting mid-session does not flash a stale action.
     lastActionT = incomingActionT;
     return;
   }
@@ -164,6 +290,17 @@ function connect() {
     if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
       ws.close();
     }
+  });
+}
+
+armToggleBtn.addEventListener('click', () => {
+  if (!currentConnected) return;
+  sendSetArmed(!currentArmed);
+});
+
+if (ghciBridge && typeof ghciBridge.onSetArmed === 'function') {
+  ghciBridge.onSetArmed((value) => {
+    sendSetArmed(value);
   });
 }
 

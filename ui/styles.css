@@ -27,11 +27,11 @@ body {
   position: relative;
   width: 320px;
   height: 72px;
-  padding: 0 18px;
+  padding: 0 14px 0 15px;
   border-radius: 36px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   -webkit-app-region: drag;
   background: linear-gradient(
     160deg,
@@ -44,6 +44,18 @@ body {
     inset 0 -1px 0 rgba(0, 0, 0, 0.35),
     0 6px 16px rgba(0, 0, 0, 0.45),
     0 2px 5px rgba(0, 0, 0, 0.28);
+  transition: background 180ms ease, border-color 180ms ease, filter 180ms ease;
+}
+
+/* Disarmed: dimmed, desaturated cool slate glass */
+.pill.state-disarmed {
+  background: linear-gradient(
+    160deg,
+    rgba(30, 35, 44, 0.78) 0%,
+    rgba(17, 20, 26, 0.84) 100%
+  );
+  border-color: rgba(148, 163, 184, 0.16);
+  filter: saturate(0.68) brightness(0.92);
 }
 
 /* Subtle top glass sheen */
@@ -61,8 +73,57 @@ body {
   pointer-events: none;
 }
 
+.status-cluster {
+  position: relative;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hold-ring {
+  position: absolute;
+  inset: 0;
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+  transform: rotate(-90deg);
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
+.hold-ring.is-visible {
+  opacity: 1;
+}
+
+.hold-ring.is-complete {
+  animation: hold-success-pulse 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hold-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 2.5;
+}
+
+.hold-progress {
+  fill: none;
+  stroke: #34d399;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 69.115;
+  stroke-dashoffset: 69.115;
+  transition: stroke-dashoffset 60ms linear, stroke 140ms ease;
+}
+
+.pill.state-disarmed .hold-progress {
+  stroke: #38bdf8;
+}
+
 .status-dot {
-  flex: 0 0 10px;
+  position: relative;
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -84,18 +145,25 @@ body {
   box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.2), 0 0 10px rgba(248, 113, 113, 0.7);
 }
 
+.pill.status-disarmed .status-dot {
+  background-color: #7c93ad;
+  box-shadow: 0 0 0 3px rgba(124, 147, 173, 0.18), 0 0 8px rgba(124, 147, 173, 0.45);
+}
+
 .pill-main {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
 }
 
 .gesture-label {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  line-height: 1.25;
+  line-height: 1.2;
   color: #f8fafc;
   white-space: nowrap;
   overflow: hidden;
@@ -110,11 +178,36 @@ body {
   color: rgba(254, 202, 202, 0.92);
 }
 
+.pill.state-disarmed .gesture-label {
+  color: rgba(226, 232, 240, 0.86);
+}
+
+.hint-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: rgba(186, 200, 218, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hint-label.is-hidden {
+  display: none;
+}
+
+.pill-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .mode-badge {
   flex: 0 0 auto;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -124,8 +217,56 @@ body {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+.pill.state-disarmed .mode-badge {
+  color: rgba(203, 213, 225, 0.65);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
 .mode-badge.is-hidden {
   display: none;
+}
+
+.arm-btn {
+  -webkit-app-region: no-drag;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.arm-btn:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.22);
+  border-color: rgba(110, 231, 183, 0.52);
+}
+
+.pill.state-disarmed .arm-btn {
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.pill.state-disarmed .arm-btn:hover:not(:disabled) {
+  color: #e2e8f0;
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.arm-btn:disabled {
+  cursor: default;
+  opacity: 0.35;
+  color: rgba(203, 213, 225, 0.7);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .action-flash {
@@ -197,5 +338,20 @@ body {
   100% {
     opacity: 0;
     transform: scale(0.99);
+  }
+}
+
+@keyframes hold-success-pulse {
+  0% {
+    transform: rotate(-90deg) scale(1);
+    filter: drop-shadow(0 0 0 rgba(52, 211, 153, 0));
+  }
+  45% {
+    transform: rotate(-90deg) scale(1.16);
+    filter: drop-shadow(0 0 6px rgba(110, 231, 183, 0.9));
+  }
+  100% {
+    transform: rotate(-90deg) scale(1);
+    filter: drop-shadow(0 0 0 rgba(52, 211, 153, 0));
   }
 }
