@@ -36,7 +36,51 @@ Open two terminals in `ui/`:
 
 - **Drag** anywhere on the pill to reposition it; its last position is saved in Electron `userData` (`pill-position.json`).
 - **Power button** on the right side of the pill toggles armed/disarmed by sending `set_armed` over WebSocket (disabled when offline).
-- **System tray icon**: click to toggle visibility, or open the menu for **Armed** (checkbox synced with the engine), **Show/Hide pill**, and **Quit**. Closing the window hides it without exiting; use **Quit** in the tray menu to exit.
+- **System tray icon**: click to toggle pill visibility, or open the menu for **Armed** (checkbox synced with the engine), **Open dashboard**, **Show/Hide pill**, and **Quit**. Closing either window hides it without exiting; use **Quit** in the tray menu to exit.
+
+## Dashboard & Engine Control
+
+Open the dashboard from the system tray menu (**Open dashboard**). Settings are saved automatically to `userData/settings.json`.
+
+### Setting Up the Python Engine
+
+Before clicking **Start**, set both path fields in the **Engine Paths** card:
+
+- **Python path**: path to the virtual environment's Python executable (example: `C:\Users\kavin\ghci-engine\venv\Scripts\python.exe`)
+- **Engine folder**: path to the engine repository containing `gesture_hci/` (example: `C:\Users\kavin\ghci-engine`)
+
+### Settings Mapping
+
+When **Start** is clicked, the app spawns `<pythonPath> -m gesture_hci` (with `cwd = engineDir`) using these flags:
+
+| Setting | CLI Flag | Description |
+| --- | --- | --- |
+| Mode (`media` / `slides` / `kiosk`) | `--mode <mode>` | Starting gesture profile |
+| Dry run | `--dry` | Included when enabled; logs actions without OS input |
+| Arm required | `--arm` | Included when enabled; requires open-palm hold to arm |
+| Auto mode | `--auto-mode` | Included when enabled; switches profiles automatically |
+| Fast cursor | `--fast-cursor` | Included when enabled; 120 Hz cursor smoothing |
+| Click threshold (`0.10–0.60`) | `--click <value>` | Pinch distance ratio below which a click fires |
+| Cutoff (`0.5–10.0`) | `--cutoff <value>` | One-Euro filter min cutoff frequency (Hz) |
+| Beta (`0–60`) | `--beta <value>` | One-Euro filter speed sensitivity coefficient |
+| Camera index (`0–9`) | `--cam <index>` | Webcam device index |
+| WebSocket port (`1024–65535`) | `--ws <port>` | Port for engine WebSocket snapshots |
+
+### Pinch Calibration
+
+The **Calibrate pinch** wizard connects to `ws://127.0.0.1:<port>` while the engine is running in **Kiosk** mode (if it isn't, use **Start engine in kiosk mode (dry)** in the dashboard) and reads the `"pinch"` values from snapshots:
+
+1. **Step 1 (3 s):** collects open-hand `"pinch"` baseline samples (ignoring `null`) and computes the median (`open`).
+2. **Step 2 (3 s):** collects closed-pinch samples and computes the 90th percentile (`pinchHigh`).
+3. Computes `clamp(min(pinchHigh * 1.25, open * 0.5), 0.15, 0.45)` rounded to 2 decimals (requiring at least 20 valid samples per step and `open > pinchHigh`). Click **Apply** to update the **Click threshold** setting.
+
+## Tests
+
+Run unit tests for calibration and settings validation:
+
+```bash
+npm test
+```
 
 ## Event Protocol
 
