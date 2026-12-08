@@ -132,18 +132,13 @@ body {
 /* Soft blurred cone of light above the active status dot */
 .pill-light-cone {
   position: absolute;
-  top: -4px;
-  left: 2px;
-  width: 72px;
-  height: 54px;
-  background: radial-gradient(
-    ellipse at 50% 0%,
-    rgba(var(--accent-rgb), 0.36) 0%,
-    rgba(var(--accent-rgb), 0.14) 44%,
-    transparent 74%
-  );
-  clip-path: polygon(36% 0%, 64% 0%, 100% 100%, 0% 100%);
-  filter: blur(5px);
+  top: -8px;
+  left: -4px;
+  width: 84px;
+  height: 58px;
+  background:
+    radial-gradient(ellipse 46% 88% at 50% 6%, rgba(var(--accent-rgb), 0.36) 0%, rgba(var(--accent-rgb), 0.12) 48%, transparent 76%);
+  filter: blur(6px);
   opacity: 0;
   transition: opacity var(--spring-med) ease;
   pointer-events: none;
