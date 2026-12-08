@@ -7,11 +7,13 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src ws: wss:;"
     />
     <title>Gesture Touchless HCI — Dashboard</title>
+    <link rel="stylesheet" href="glass.css" />
     <link rel="stylesheet" href="dashboard.css" />
   </head>
   <body>
     <div class="app-shell">
-      <header class="glass-card topbar">
+      <header class="glass glass-card topbar">
+        <div class="glass-rim" aria-hidden="true"></div>
         <div class="topbar-title">
           <div class="title-row">
             <h1>Gesture Touchless HCI</h1>
@@ -30,7 +32,8 @@
 
       <main class="grid-layout">
         <section class="col-left">
-          <div class="glass-card panel">
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
             <h2>Engine Paths</h2>
             <label class="field">
               <span class="field-label">Python path</span>
@@ -56,7 +59,8 @@
             </label>
           </div>
 
-          <div class="glass-card panel">
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
             <h2>Mode &amp; Flags</h2>
             <div class="field">
               <span class="field-label">Mode</span>
@@ -103,7 +107,8 @@
             </div>
           </div>
 
-          <div class="glass-card panel">
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
             <h2>Tracking &amp; Connection</h2>
 
             <div class="slider-field">
@@ -149,7 +154,8 @@
         </section>
 
         <section class="col-right">
-          <div class="glass-card panel">
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
             <div class="panel-head">
               <h2>Gesture Map</h2>
               <span id="map-mode-label" class="mode-tag">MEDIA</span>
@@ -166,7 +172,8 @@
             <p id="gesture-switch-note" class="switch-note"></p>
           </div>
 
-          <div class="glass-card panel">
+          <div class="glass glass-card panel">
+            <div class="glass-rim" aria-hidden="true"></div>
             <div class="panel-head">
               <h2>Calibrate Pinch</h2>
               <button id="btn-calibrate" class="btn btn-accent btn-sm" type="button">Calibrate pinch</button>
@@ -202,7 +209,8 @@
             <p id="calib-error" class="calib-error is-hidden"></p>
           </div>
 
-          <div class="glass-card panel log-panel">
+          <div class="glass glass-card panel log-panel">
+            <div class="glass-rim" aria-hidden="true"></div>
             <div class="panel-head">
               <h2>Engine Log</h2>
               <span class="field-hint">Last 100 lines</span>

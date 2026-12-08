@@ -17,6 +17,8 @@ const DEFAULT_WS_URL = 'ws://127.0.0.1:8765';
 const WIN_WIDTH = 336;
 const WIN_HEIGHT = 88;
 const TOP_MARGIN = 12;
+// Set true on Windows 11 to test DWM acrylic behind the dashboard; false keeps the deterministic dark gradient backdrop.
+const USE_DASHBOARD_ACRYLIC = false;
 
 const MAX_LOG_LINES = 100;
 
@@ -289,13 +291,13 @@ function openDashboard() {
     return;
   }
 
-  dashboardWindow = new BrowserWindow({
+  const dashOptions = {
     width: 760,
     height: 600,
     minWidth: 660,
     minHeight: 500,
     title: 'Gesture Touchless HCI — Dashboard',
-    backgroundColor: '#0c1018',
+    backgroundColor: USE_DASHBOARD_ACRYLIC ? '#00000000' : '#0c1018',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -304,7 +306,13 @@ function openDashboard() {
       sandbox: true,
       preload: path.join(__dirname, 'dashboard-preload.js'),
     },
-  });
+  };
+  if (USE_DASHBOARD_ACRYLIC && process.platform === 'win32') {
+    dashOptions.backgroundMaterial = 'acrylic';
+    dashOptions.roundedCorners = true;
+  }
+
+  dashboardWindow = new BrowserWindow(dashOptions);
 
   dashboardWindow.loadFile(path.join(__dirname, 'dashboard.html'));
 
